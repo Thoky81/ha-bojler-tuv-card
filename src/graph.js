@@ -5,7 +5,9 @@
 const G = { W: 400, PL: 34, PR: 394, PT: 6, PB: 100, BT: 114, BB: 150, H: 170 };
 const ON_STATES = ['on', 'open', 'opening'];
 const bucketMs = cfg => Math.max(60e3, cfg.graph_hours * 3600e3 / 300);
-const barMs = cfg => Math.ceil(cfg.graph_hours / 48) * 3600e3;
+// bar width: the smallest of these hour steps giving at most 48 bars (24 h: 1 h, 7 d: 4 h, 30 d: 24 h)
+const barMs = cfg => ([1, 2, 3, 4, 6, 8, 12, 24].find(h => cfg.graph_hours / h <= 48) || 24) * 3600e3;
+const rangeLabel = h => h < 48 ? `${h} h` : `${Math.round(h / 24)} d`;
 const gTc = (t, cfg) => {
   if (t === null || t === undefined) return 'var(--disabled-text-color, #9e9e9e)';
   const k = Math.max(0, Math.min(1, (t - cfg.cold) / (cfg.hot - cfg.cold)));
@@ -21,7 +23,8 @@ async function loadHistory(hass, cfg) {
   const numIds = [...new Set([cfg.boiler, cfg.supply, cfg.heater_power].filter(Boolean))];
   let stats = {};
   try {
-    stats = await hass.callWS({ type: 'recorder/statistics_during_period', start_time, statistic_ids: numIds, period: '5minute', types: ['mean'], units: { power: 'W' } });
+    stats = await hass.callWS({ type: 'recorder/statistics_during_period', start_time, statistic_ids: numIds,
+      period: cfg.graph_hours > 48 ? 'hour' : '5minute', types: ['mean', 'max'], units: { power: 'W' } });
   } catch (e) { stats = {}; }
   const hasStats = id => stats[id] && stats[id].length;
   const histIds = [...new Set([cfg.valve, cfg.tariff, cfg.heater_power ? '' : cfg.heater, ...numIds.filter(id => !hasStats(id))].filter(Boolean))];
@@ -29,6 +32,7 @@ async function loadHistory(hass, cfg) {
     type: 'history/history_during_period', start_time, entity_ids: histIds,
     minimal_response: true, no_attributes: true, significant_changes_only: false,
   }) : {};
+  const first = id => hist[id] && hist[id].length ? (hist[id][0].lc ?? hist[id][0].lu) * 1000 : null;
   const raw = id => (hist[id] || []).map(p => [Math.max(t0, (p.lc ?? p.lu) * 1000), p.s]);
   const ms = v => typeof v === 'number' ? v : Date.parse(v);
   const thin = pts => {  // mean per bucket, so the raw history of a chatty sensor stays small
@@ -46,15 +50,19 @@ async function loadHistory(hass, cfg) {
   const numeric = id => !id ? [] : hasStats(id)
     ? stats[id].map(p => [ms(p.start), p.mean ?? null])
     : thin(raw(id).map(([t, s]) => [t, numOf(s)]));
+  // power points are [time, mean W, max W]; mean / max is how much of that interval the element ran
   const pf = cfg.heater_power && !hasStats(cfg.heater_power) ? wFactor(hass, cfg.heater_power) : 1;
-  const power = cfg.heater_power ? numeric(cfg.heater_power).map(([t, v]) => [t, v === null ? null : v * pf]) : null;
+  const power = !cfg.heater_power ? null : hasStats(cfg.heater_power)
+    ? stats[cfg.heater_power].map(p => [ms(p.start), p.mean ?? null, p.max ?? p.mean ?? null])
+    : numeric(cfg.heater_power).map(([t, v]) => [t, v === null ? null : v * pf, v === null ? null : v * pf]);
+  const vFirst = first(cfg.valve);
   return {
     t0, t1, power,
+    valveFrom: vFirst !== null && vFirst > t0 + 3600e3 ? vFirst : null,  // HA keeps raw history only ~10 days
     series: { boiler: numeric(cfg.boiler), supply: numeric(cfg.supply) },
     valve: raw(cfg.valve).map(([t, s]) => [t, ON_STATES.includes(s)]),
     tariff: cfg.tariff ? raw(cfg.tariff).map(([t, s]) => [t, isLowTariff(s, cfg.tariff_low)]) : null,
-    heat: power ? power.map(([t, v]) => [t, v !== null && v > cfg.heater_on_w])
-      : cfg.heater ? raw(cfg.heater).map(([t, s]) => [t, ON_STATES.includes(s)]) : null,
+    heat: !power && cfg.heater ? raw(cfg.heater).map(([t, s]) => [t, ON_STATES.includes(s)]) : null,
   };
 }
 
@@ -74,7 +82,6 @@ function appendLive(d, hass, cfg) {
   if (d.power) {
     const w0 = numOf(hass.states[cfg.heater_power]?.state), w = w0 === null ? null : w0 * wFactor(hass, cfg.heater_power);
     pushNum(d.power, w);
-    pushBool(d.heat, w !== null && w > cfg.heater_on_w);
   } else if (d.heat) pushBool(d.heat, ON_STATES.includes(hass.states[cfg.heater]?.state));
   d.t1 = now; d.t0 = now - cfg.graph_hours * 3600e3;
   for (const arr of [d.series.boiler, d.series.supply, d.valve, d.heat || [], d.power || [], d.tariff || []]) while (arr.length > 1 && arr[1][0] < d.t0) arr.shift();
@@ -102,6 +109,18 @@ const kwhIn = (d, a, b) => {
     if (e > s && d.power[i][1] !== null) ws += d.power[i][1] * (e - s);
   }
   return ws / 3.6e9;
+};
+const hasHeat = d => !!(d.power || d.heat);
+const heatTime = (d, cfg, a, b) => {
+  if (!d.power) return d.heat ? onTime(d, d.heat, a, b) : 0;
+  let m = 0;
+  for (let i = 0; i < d.power.length; i++) {
+    const [t, mean, max0] = d.power[i], max = max0 ?? mean;
+    if (mean === null || !(max > cfg.heater_on_w)) continue;
+    const s = Math.max(t, a), e = Math.min(i + 1 < d.power.length ? d.power[i + 1][0] : d.t1, b);
+    if (e > s) m += (e - s) * Math.min(1, Math.max(0, mean / max));
+  }
+  return m;
 };
 // time the valve was open while the supply was colder than the boiler
 const reverseTime = (d, cfg) => {
@@ -142,8 +161,8 @@ function legendHtml(d, cfg, T, lang) {
   if (cfg.graph_power && d.power) out += `<span style="white-space:nowrap;color:${GSEC}">⚡ <b style="font-weight:600;color:${GWRN};font-variant-numeric:tabular-nums">${fmtPow(valueAt(d.power, at), cfg.power_unit)}</b></span>`;
   if (T != null) {
     const bm = barMs(cfg), a = Math.floor(T / bm) * bm, b = a + bm;
-    out += `<span style="white-space:nowrap;color:${GSEC}">${L.h_heat} <b style="font-weight:600;color:${GSUC}">${Math.round(onTime(d, d.valve, a, b) / 60e3)} min</b>`
-      + (d.heat ? ` · ${L.h_el} <b style="font-weight:600;color:${GWRN}">${Math.round(onTime(d, d.heat, a, b) / 60e3)} min</b>` : '')
+    out += `<span style="white-space:nowrap;color:${GSEC}">${L.h_heat} <b style="font-weight:600;color:${GSUC}">${fmtDur(onTime(d, d.valve, a, b))}</b>`
+      + (hasHeat(d) ? ` · ${L.h_el} <b style="font-weight:600;color:${GWRN}">${fmtDur(heatTime(d, cfg, a, b))}</b>` : '')
       + (d.tariff && valueAt(d.tariff, T) !== null ? ` · ${valueAt(d.tariff, T) ? L.nt : L.vt}` : '') + '</span>';
   }
   return out;
@@ -210,12 +229,12 @@ function renderGraph(d, cfg, lang) {
   const BT = G.BT, BB = G.BB, H = G.H;
 
   // summary
-  const valveMs = onTime(d, d.valve, d.t0, d.t1), heatMs = d.heat ? onTime(d, d.heat, d.t0, d.t1) : 0, revMs = reverseTime(d, cfg);
+  const valveMs = onTime(d, d.valve, d.t0, d.t1), heatMs = heatTime(d, cfg, d.t0, d.t1), revMs = reverseTime(d, cfg);
   const chip = (label, val, col) => `<div style="min-width:0"><div style="font-size:11px;color:${GSEC};white-space:nowrap">${label}</div>
     <div style="font-size:15px;font-weight:500;color:${col};white-space:nowrap;font-variant-numeric:tabular-nums">${val}</div></div>`;
   const L = I18N[cfg.lang || 'sk'];
   let chips = chip(L.c_heat, fmtDur(valveMs), GSUC);
-  if (d.heat) chips += chip(L.c_el, fmtDur(heatMs), GWRN);
+  if (hasHeat(d)) chips += chip(L.c_el, fmtDur(heatMs), GWRN);
   if (d.power) chips += chip(L.c_kwh, kwhIn(d, d.t0, d.t1).toFixed(1) + ' kWh', 'var(--primary-text-color)');
   if (revMs >= 5 * 60e3) chips += chip(L.c_rev, fmtDur(revMs), GERR);
 
@@ -225,9 +244,9 @@ function renderGraph(d, cfg, lang) {
     grid += `<line x1="${G.PL}" x2="${G.PR}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--divider-color);stroke-width:1"/>
       <text x="${G.PL - 5}" y="${Y(v) + 3}" text-anchor="end" style="font-size:8.5px;fill:${GSEC};font-variant-numeric:tabular-nums">${v}°</text>`;
   }
-  const sh = [1, 2, 3, 4, 6, 8, 12, 24, 48].find(s => hours / s <= 6) || 72;
+  const sh = [1, 2, 3, 4, 6, 8, 12, 24, 48, 72, 120, 168].find(s => hours / s <= 6) || 240;
   const tick = new Date(d.t0); tick.setMinutes(0, 0, 0);
-  for (let i = 0; i < 400 && tick.getTime() <= d.t1; i++, tick.setHours(tick.getHours() + 1)) {
+  for (let i = 0; i < 2000 && tick.getTime() <= d.t1; i++, tick.setHours(tick.getHours() + 1)) {
     const t = tick.getTime();
     if (t < d.t0 || (sh < 24 ? tick.getHours() % sh : tick.getHours() || Math.round(t / 864e5) % (sh / 24))) continue;
     const label = sh >= 24 ? tick.toLocaleDateString(lang, { day: 'numeric', month: 'numeric' }) : fmtTime(t, lang, false, cfg.hour12);
@@ -266,8 +285,8 @@ function renderGraph(d, cfg, lang) {
   let bars = '';
   for (let a = Math.floor(d.t0 / bm) * bm; a < d.t1; a += bm) {
     const s = Math.max(a, d.t0), e = Math.min(a + bm, d.t1), x0 = X(s), w = X(e) - x0;
-    const half = d.heat ? Math.max(0, w / 2 - 0.8) : Math.max(0, w - 1.2);
-    const v = onTime(d, d.valve, s, e), h = d.heat ? onTime(d, d.heat, s, e) : 0;
+    const half = hasHeat(d) ? Math.max(0, w / 2 - 0.8) : Math.max(0, w - 1.2);
+    const v = onTime(d, d.valve, s, e), h = heatTime(d, cfg, s, e);
     if (v > 30e3) bars += `<rect x="${(x0 + .4).toFixed(1)}" y="${BY(v).toFixed(1)}" width="${half.toFixed(1)}" height="${(BB - BY(v)).toFixed(1)}" rx="1" style="fill:${GSUC}"/>`;
     if (h > 30e3) bars += `<rect x="${(x0 + w / 2).toFixed(1)}" y="${BY(h).toFixed(1)}" width="${half.toFixed(1)}" height="${(BB - BY(h)).toFixed(1)}" rx="1" style="fill:${GWRN}"/>`;
   }
@@ -275,17 +294,20 @@ function renderGraph(d, cfg, lang) {
   return `
   <div class="hist" style="display:flex;flex-direction:column;gap:8px">
     <div style="display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap">
-      <span style="font-size:11px;font-weight:600;letter-spacing:1.2px;color:${GSEC}">${L.hist} · ${hours} h</span>
+      <span style="font-size:11px;font-weight:600;letter-spacing:1.2px;color:${GSEC}">${L.hist}${cfg.graph_buttons === false ? ' · ' + rangeLabel(hours) : ''}</span>
+      ${cfg.graph_buttons === false ? '' : `<span class="rngs" role="group">${[...new Set([cfg.graph_default || 24, 24, 168, 720])].sort((a, b) => a - b)
+        .map(h => `<button type="button" class="rng${h === hours ? ' on' : ''}" data-hours="${h}" aria-pressed="${h === hours}">${rangeLabel(h)}</button>`).join('')}</span>`}
       <span id="hleg" style="margin-left:auto;display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:flex-end;align-items:center;font-size:11.5px">${legendHtml(d, cfg, null, lang)}</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px">${chips}</div>
+    ${d.valveFrom ? `<div style="font-size:11px;color:${GSEC}">${L.valve_from(new Date(d.valveFrom).toLocaleDateString(lang, { day: 'numeric', month: 'numeric' }))}</div>` : ''}
     <svg id="hsvg" viewBox="0 0 ${G.W} ${H}" style="width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y;cursor:crosshair">
       <defs><linearGradient id="hgr" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${Y(hi)}" y2="${Y(lo)}">${stops}</linearGradient></defs>
       ${grid}
       ${showPower ? powerSvg(d, cfg, X) : ''}
       ${areas}
-      ${cfg.supply ? `<path d="${line(S)}" style="fill:none;stroke:url(#hgr);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"/>` : ''}
-      <path d="${line(B)}" style="fill:none;stroke:url(#hgr);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round"/>
+      ${cfg.supply ? `<path d="${line(S)}" style="fill:none;stroke:url(#hgr);stroke-width:${hours > 48 ? 1.1 : 1.7};stroke-linecap:round;stroke-linejoin:round"/>` : ''}
+      <path d="${line(B)}" style="fill:none;stroke:url(#hgr);stroke-width:${hours > 48 ? 2 : 2.8};stroke-linecap:round;stroke-linejoin:round"/>
       <line x1="${G.PL}" x2="${G.PR}" y1="${BB}" y2="${BB}" style="stroke:var(--divider-color)"/>
       ${d.tariff ? tariffStrip(d, X, L, BB) : ''}
       <line x1="${G.PL}" x2="${G.PR}" y1="${BT}" y2="${BT}" style="stroke:var(--divider-color);stroke-dasharray:2 3"/>

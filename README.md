@@ -21,11 +21,11 @@ It also tells you what is going on:
 
 The values row under the drawing shows **supply − boiler** (positive means the heating water is warmer and worth using) and **coil Δ** (into the coil minus out of it: how much the water cooled in the boiler, shown only while the valve is open). Hover a value to see the calculation.
 
-Below the drawing, a history section (last 24 hours by default) shows:
+Below the drawing, a history section shows the last **24 hours, 7 days or 30 days** (buttons in its header; the choice is remembered in each browser):
 
 - **Summary:** how long the heating water heated the boiler, how long the electricity did, the electricity used in kWh, and, only if it happened, how long the boiler was heating the radiators.
 - **Boiler vs. supply graph:** boiler as the thick line, supply as the thin one; green area where the heating water was warmer than the boiler, red where the valve was open although it was colder.
-- **Hourly bars:** minutes per hour heated by the heating water (green) and by electricity (orange).
+- **Bars:** time per hour (24 h), per 4 hours (7 d) or per day (30 d) heated by the heating water (green) and by electricity (orange). Electricity time comes from the ratio of average to maximum power, so a short run counts only for as long as it ran.
 - **Element power (optional, `graph_power`):** the power sensor as a faint orange area in the lower part of the graph, each longer run labeled with the energy it used (e.g. *5.8 kWh*). Values are 5-minute averages, so a run of 2 minutes shows as a lower bump.
 
 **Two tariffs (optional).** Where the utility switches the boiler off during the peak tariff (in Slovakia and Czechia *vysoký / nízký tarif*, *VT / NT*, controlled by *HDO*), pick your tariff entity in the editor. The card then shows an off-peak/peak badge, explains that the element is switched off during the peak tariff, and marks the off-peak periods under the hourly bars. The tariff entity can be a binary sensor or switch, or a text sensor such as *"Nizky Tarif do 18:35"*: the card recognises the off-peak words in it (ignoring case and accents) and, when the text contains a time, also shows until when. A separate sensor with the time of the next change (text or timestamp) can be set as well. Leave it empty if you have a single rate; the card then looks as before.
@@ -48,22 +48,23 @@ The card speaks **English, Slovak and Czech**, including the card editor. By def
 | Pipe labels | SUPPLY · TO BOILER · RETURN | PRÍVOD · DO BOJLERA · SPIATOČKA | PŘÍVOD · DO BOJLERU · ZPÁTEČKA |
 | Water pipes | HOT WATER · COLD WATER | TEPLÁ VODA · STUDENÁ VODA | TEPLÁ VODA · STUDENÁ VODA |
 | Valve | valve · open · closed · unavailable | ventil · otvorený · zatvorený · nedostupný | ventil · otevřený · zavřený · nedostupný |
+| Element switch | ON · OFF | ZAP · VYP | ZAP · VYP |
 | Values row | boiler · supply − boiler · coil Δ · electricity | bojler · prívod − bojler · výmenník Δ · elektrina | bojler · přívod − bojler · výměník Δ · elektřina |
 | Header badges | ⚡ electric · valve unavailable | ⚡ elektrina · ventil nedostupný | ⚡ elektřina · ventil nedostupný |
+| Tariff badge | off-peak · peak until 16:55 (off-peak tariff · peak tariff) | NT · VT do 16:55 (nízky tarif · vysoký tarif) | NT · VT do 16:55 (nízký tarif · vysoký tarif) |
 | Status: heated by heating | heated by heating — The heating is warming the boiler · the coil passes on 12.5° | ohrev z kúrenia — Kúrenie ohrieva bojler · výmenník odovzdáva 12.5° | ohřev z topení — Topení ohřívá bojler · výměník předává 12.5° |
 | Status: boiler heats radiators | boiler heats radiators — The valve is open, but the heating water (44.0°) is colder than the boiler (51.5°). The boiler is heating the radiators. | bojler kúri radiátory — Ventil je otvorený, ale voda z kúrenia (44.0°) je chladnejšia ako bojler (51.5°). Bojler ohrieva radiátory. | bojler topí radiátory — Ventil je otevřený, ale voda z topení (44.0°) je chladnější než bojler (51.5°). Bojler ohřívá radiátory. |
 | Status: heating is warm | heating is warm — The supply is 9.0° warmer than the boiler, the valve could open | kúrenie je teplé — Prívod je o 9.0° teplejší ako bojler, ventil by mohol otvoriť | topení je teplé — Přívod je o 9.0° teplejší než bojler, ventil by mohl otevřít |
 | Status: electric heating | electric heating — Electricity is heating · the heating water is colder than the boiler | elektrický ohrev — Ohrieva elektrina · kúrenie je chladnejšie ako bojler | elektrický ohřev — Ohřívá elektřina · topení je chladnější než bojler |
-| Status: standby | standby — Valve closed · the supply is 5.0° colder than the boiler | pohotovosť — Ventil zatvorený · prívod je o 5.0° chladnejší ako bojler | pohotovost — Ventil zavřený · přívod je o 5.0° chladnější než bojler |
-| Status: element off | element off — The electric element is switched off | špirála vypnutá — Elektrická špirála je vypnutá vypínačom | spirála vypnutá — Elektrická spirála je vypnutá vypínačem |
-| Element switch | ON · OFF | ZAP · VYP | ZAP · VYP |
 | Status: heating at peak tariff | heating at peak tariff — The electric element is heating at the peak tariff (more expensive electricity) | kúri vo vysokom tarife — Elektrická špirála kúri vo vysokom tarife (drahšia elektrina) | topí ve vysokém tarifu — Elektrická spirála topí ve vysokém tarifu (dražší elektřina) |
 | Status: off at peak tariff | peak tariff until 16:55 — Peak tariff: the element is switched off until 16:55 | vysoký tarif do 16:55 — Vysoký tarif: špirála je vypnutá do 16:55 | vysoký tarif do 16:55 — Vysoký tarif: spirála je vypnutá do 16:55 |
 | Status: peak tariff | peak tariff until 16:55 — Peak tariff: the element gets no power until 16:55 | vysoký tarif do 16:55 — Vysoký tarif: špirála je bez prúdu do 16:55 | vysoký tarif do 16:55 — Vysoký tarif: spirála je bez proudu do 16:55 |
-| Tariff badge | off-peak · peak until 16:55 (off-peak tariff · peak tariff) | NT · VT do 16:55 (nízky tarif · vysoký tarif) | NT · VT do 16:55 (nízký tarif · vysoký tarif) |
+| Status: element off | element off — The electric element is switched off | špirála vypnutá — Elektrická špirála je vypnutá vypínačom | spirála vypnutá — Elektrická spirála je vypnutá vypínačem |
+| Status: standby | standby — Valve closed · the supply is 5.0° colder than the boiler | pohotovosť — Ventil zatvorený · prívod je o 5.0° chladnejší ako bojler | pohotovost — Ventil zavřený · přívod je o 5.0° chladnější než bojler |
 | Status: unavailable | unavailable — Temperature sensors are unavailable | nedostupné — Teplotné senzory sú nedostupné | nedostupné — Teplotní senzory jsou nedostupné |
-| History | HISTORY · now · heated by heating · electricity · electricity used · boiler heated radiators | HISTÓRIA · teraz · ohrev z kúrenia · elektrina · spotreba elektriny · bojler kúril radiátory | HISTORIE · teď · ohřev z topení · elektřina · spotřeba elektřiny · bojler topil radiátory |
+| History | HISTORY · heated by heating · electricity · electricity used · boiler heated radiators | HISTÓRIA · ohrev z kúrenia · elektrina · spotreba elektriny · bojler kúril radiátory | HISTORIE · ohřev z topení · elektřina · spotřeba elektřiny · bojler topil radiátory |
 | Graph hover | heating 10 min · electricity 0 min | kúrenie 10 min · elektrina 0 min | topení 10 min · elektřina 0 min |
+| History note | Valve: history only from 22. 10. (Home Assistant does not keep it longer) | Ventil: história len od 22. 10. (Home Assistant ju dlhšie neuchováva) | Ventil: historie jen od 22. 10. (Home Assistant ji déle neuchovává) |
 | Messages | Loading history… · History is not available · Pick the boiler temperature and the valve in the card editor. | Načítavam históriu… · História nie je dostupná · Vyber entitu bojlera (teplota) a ventilu v editore karty. | Načítám historii… · Historie není dostupná · Vyberte entitu teploty bojleru a ventil v editoru karty. |
 
 ### In the editor
@@ -86,6 +87,7 @@ The card speaks **English, Slovak and Czech**, including the card editor. By def
 | `graph_hours` | Period | Obdobie | Období |
 | `graph_smooth` | Line smoothing | Vyhladenie čiar | Vyhlazení čar |
 | `graph_power` | Element power in the graph | Príkon špirály v grafe | Příkon spirály v grafu |
+| `graph_buttons` | Period buttons (24 h · 7 d · 30 d) | Tlačidlá obdobia (24 h · 7 d · 30 d) | Tlačítka období (24 h · 7 d · 30 d) |
 | *(section)* | Advanced | Rozšírené | Rozšířené |
 | `cold` | Blue at | Modrá pri | Modrá při |
 | `hot` | Red at | Červená pri | Červená při |
@@ -93,9 +95,9 @@ The card speaks **English, Slovak and Czech**, including the card editor. By def
 | `reverse_tol` | Alarm tolerance | Tolerancia alarmu | Tolerance alarmu |
 | `heater_on_w` | Element heats above | Špirála kúri nad | Spirála topí nad |
 | `animate` | Flow animation | Animácia toku | Animace toku |
+| `layout` | Layout | Rozloženie | Rozložení |
 | `show_header` | Header | Hlavička | Hlavička |
 | `show_stats` | Values row | Riadok s hodnotami | Řádek s hodnotami |
-| `layout` | Layout | Rozloženie | Rozložení |
 | `show_banner` | Status bar | Stavový pruh | Stavový pruh |
 | `tariff_low` | Tariff states that mean off-peak | Stavy tarifu, ktoré znamenajú nízky tarif | Stavy tarifu, které znamenají nízký tarif |
 | `label_supply` | Label: supply | Popis: prívod | Popisek: přívod |
@@ -149,14 +151,17 @@ heater_power: sensor.bojler_power              # electric element power in W
 | `layout` | `auto` | `auto`: history beside the drawing when the card is wider than 720 px, below otherwise; `stacked`: always below; `side`: always beside |
 | `show_header` / `show_stats` / `show_banner` | `true` | Show the header, the values row and the status bar |
 | `show_graph` | `true` | Show the history section |
-| `graph_hours` | `24` | Hours of history (1–168) |
+| `graph_hours` | `24` | Starting period of the history in hours (1–168); the buttons switch between 24 h, 7 d and 30 d |
+| `graph_buttons` | `true` | Show the 24 h / 7 d / 30 d buttons |
 | `graph_power` | `false` | Show the element power in the graph, with kWh per run (needs `heater_power`) |
 | `graph_smooth` | `20` | Minutes of rolling average for the graph lines, so a cycling heat source doesn't zigzag (`0` = raw readings) |
 | `label_supply` / `label_coil_in` / `label_coil_out` | language default | Pipe labels; empty = *SUPPLY / TO BOILER / RETURN* (en), *PRÍVOD / DO BOJLERA / SPIATOČKA* (sk), *PŘÍVOD / DO BOJLERU / ZPÁTEČKA* (cs) |
 
 ## Performance
 
-The card redraws only when one of its own entities changes, not on every Home Assistant update. The history reads Home Assistant's 5-minute statistics (288 points per sensor per day) instead of the raw sensor history, loads once, then adds new readings from live updates and redraws at most once a minute. The boiler, supply and power sensors need a `state_class` (most temperature and power sensors have one); without it the card falls back to the raw history. The flow animation is plain CSS, limited to about 7 repaints per second because Safari repaints animated SVG on every frame. Set `animate: false` to turn it off on slow wall tablets.
+The card redraws only when one of its own entities changes, not on every Home Assistant update. The history reads Home Assistant's statistics instead of the raw sensor history: 5-minute statistics for up to 48 hours (288 points per sensor per day), hourly statistics for 7 and 30 days (Home Assistant keeps the 5-minute ones only about 10 days). It loads once, then adds new readings from live updates and redraws at most once a minute. The boiler, supply and power sensors need a `state_class` (most temperature and power sensors have one); without it the card falls back to the raw history. The flow animation is plain CSS, limited to about 7 repaints per second because Safari repaints animated SVG on every frame. Set `animate: false` to turn it off on slow wall tablets.
+
+Home Assistant keeps the raw on/off history of the valve only as long as its recorder setting `purge_keep_days` (10 days by default). For 30 days the temperatures, electricity time and kWh cover the whole month, but the time heated by the heating water and the "boiler heated radiators" time only the days Home Assistant still has; the card says so under the summary.
 
 ## Valve automation (blueprint)
 

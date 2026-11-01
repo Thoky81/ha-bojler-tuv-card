@@ -11,9 +11,34 @@ const ENTITY_KEYS = ['boiler', 'supply', 'coil_in', 'coil_out', 'valve', 'heater
 
 /*GRAPH*/
 
+// Make `el` show `html`, changing only what differs (no innerHTML rebuild): a new reading touches just
+// the changed numbers and colours, and the flow animation keeps running instead of restarting.
+function patchHtml(el, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  patchChildren(el, tpl.content);
+}
+function patchChildren(parent, next) {
+  const cur = parent.childNodes, nxt = next.childNodes;
+  if (cur.length !== nxt.length) { parent.replaceChildren(...nxt); return; }
+  for (let i = nxt.length - 1; i >= 0; i--) patchNode(cur[i], nxt[i]);   // backwards: replaceWith() moves the node out of `next`
+}
+function patchNode(cur, next) {
+  if (cur.nodeType !== next.nodeType || cur.nodeName !== next.nodeName) { cur.replaceWith(next); return; }
+  if (cur.nodeType !== 1) { if (cur.nodeValue !== next.nodeValue) cur.nodeValue = next.nodeValue; return; }
+  for (const { name, value } of [...next.attributes]) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
+  if (!cur.localName.includes('-'))   // custom elements (ha-icon) may add attributes of their own
+    for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
+  patchChildren(cur, next);
+}
+
 class BojlerTuvCard extends HTMLElement {
   setConfig(config) {
     this._cfg = { ...DEFAULTS, ...config, uid: 'bt' };
+    // history period: the editor value is the default; a period picked with the buttons wins and is
+    // remembered in this browser (per boiler entity)
+    this._cfg.graph_default = this._cfg.graph_hours;
+    this._cfg.graph_hours = this._range || this._savedRange() || this._cfg.graph_hours;
     this._ids = ENTITY_KEYS.map(k => this._cfg[k]).filter(Boolean);
     this._last = null;
     const gk = graphKey(this._cfg);
@@ -35,17 +60,22 @@ class BojlerTuvCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' }).innerHTML = `
         <style>
-          ha-card { display: block; padding: 16px; container-type: inline-size; height: 100%; box-sizing: border-box; }
+          ha-card { display: block; padding: 16px; height: 100%; box-sizing: border-box; }
           .msg { color: var(--secondary-text-color); font-size: 14px; }
+          .rngs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--secondary-background-color, rgba(127,127,127,.12)); }
+          .rng { font: inherit; font-size: 11px; font-weight: 500; line-height: 1; padding: 4px 8px; border: none; border-radius: 6px;
+            background: none; color: var(--secondary-text-color); cursor: pointer; }
+          .rng.on { background: var(--card-background-color, var(--ha-card-background, #fff)); color: var(--primary-text-color);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .15); }
+          .rng:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
           #g:empty { display: none; }
           #g > * { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--divider-color); }
           /* side by side: the history moves to the right of the drawing (always, or when the card is wide) */
           .wrap.side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
           .wrap.side #g > * { padding: 0 0 0 24px; margin: 0; border-top: none; border-left: 1px solid var(--divider-color); }
-          @container (min-width: 720px) {
-            .wrap.auto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-            .wrap.auto #g > * { padding: 0 0 0 24px; margin: 0; border-top: none; border-left: 1px solid var(--divider-color); }
-          }
+          /* .wide is set by a ResizeObserver (card content >= 720 px), see below */
+          .wrap.auto.wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+          .wrap.auto.wide #g > * { padding: 0 0 0 24px; margin: 0; border-top: none; border-left: 1px solid var(--divider-color); }
         </style>
         <ha-card><div class="wrap"><div id="c"></div><div id="g"></div></div></ha-card>`;
       const g = this.shadowRoot.getElementById('g');
@@ -57,6 +87,20 @@ class BojlerTuvCard extends HTMLElement {
       };
       g.addEventListener('pointermove', e => this._hover(at(e)));
       g.addEventListener('pointerleave', () => this._hover(null));
+      g.addEventListener('click', e => {
+        const b = e.target.closest('[data-hours]');
+        if (b) { e.stopPropagation(); this._setRange(+b.dataset.hours); }
+      });
+      // Wide cards put the history next to the drawing. This used to be a CSS container query, but in
+      // WebKit (Safari) changing the content of a container-type element resets the page's scroll
+      // position: a scrolled dashboard jumped up on every new reading.
+      const card = this.shadowRoot.querySelector('ha-card');
+      new ResizeObserver(([e]) => {
+        const wide = e.contentRect.width >= 720;
+        if (wide === this._wide) return;   // only on a real change, so the class toggle cannot loop
+        this._wide = wide;
+        requestAnimationFrame(() => card.firstElementChild.classList.toggle('wide', this._wide));
+      }).observe(card);
     }
     this._cfg.lang = i18nLang(this._cfg.language, this._lang);
     // dates/times: the card language (English keeps the HA locale), 12/24 h from the HA profile
@@ -65,13 +109,31 @@ class BojlerTuvCard extends HTMLElement {
     this._cfg.hour12 = tf === '12' ? true : tf === '24' ? false : undefined;
     this._cfg.power_unit = this._hass?.states?.[this._cfg.heater_power]?.attributes?.unit_of_measurement || 'W';
     const el = this.shadowRoot.getElementById('c');
-    el.parentElement.className = 'wrap ' + (this._cfg.show_graph ? this._cfg.layout || 'auto' : 'stacked');
+    el.parentElement.className = 'wrap ' + (this._cfg.show_graph ? this._cfg.layout || 'auto' : 'stacked') + (this._wide ? ' wide' : '');
     if (!this._cfg.boiler || !this._cfg.valve) {
-      el.innerHTML = `<div class="msg">${I18N[this._cfg.lang].pick}</div>`;
-      this.shadowRoot.getElementById('g').innerHTML = '';
+      patchHtml(el, `<div class="msg">${I18N[this._cfg.lang].pick}</div>`);
+      patchHtml(this.shadowRoot.getElementById('g'), '');
       return;
     }
-    el.innerHTML = renderCard(this._hass.states, this._cfg);
+    patchHtml(el, renderCard(this._hass.states, this._cfg));
+    this._graphUpdate();
+  }
+
+  get _rangeKey() { return 'bojler-tuv-card:range:' + (this._cfg?.boiler || ''); }
+  _savedRange() {
+    if (this._cfg?.graph_buttons === false) return 0;
+    try { return +localStorage.getItem(this._rangeKey) || 0; } catch (e) { return 0; }
+  }
+  _setRange(h) {
+    if (!h || h === this._cfg.graph_hours) return;
+    this._range = h;
+    try { localStorage.setItem(this._rangeKey, String(h)); } catch (e) { /* private mode: keep it for this page only */ }
+    this._cfg.graph_hours = h;
+    this._gk = graphKey(this._cfg); this._hist = null; this._histErr = false;
+    this.shadowRoot.querySelectorAll('[data-hours]').forEach(b => {
+      const on = +b.dataset.hours === h;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
     this._graphUpdate();
   }
 
@@ -79,12 +141,15 @@ class BojlerTuvCard extends HTMLElement {
 
   _graphUpdate() {
     const g = this.shadowRoot.getElementById('g');
-    if (!this._cfg.show_graph) { g.innerHTML = ''; return; }
+    if (!this._cfg.show_graph) { patchHtml(g, ''); return; }
     if (this._hist) { appendLive(this._hist, this._hass, this._cfg); this._scheduleGraph(); return; }
     if (this._loading || this._histErr) return;
     const gk = this._gk, msg = t => `<div class="msg" style="font-size:12.5px">${t}</div>`;
     this._loading = true;
-    g.innerHTML = msg(I18N[this._cfg.lang].loading);
+    // switching the period keeps the old graph (dimmed) until the new data arrives
+    const old = g.querySelector('.hist');
+    if (old) { old.style.opacity = '.45'; old.style.pointerEvents = 'none'; }
+    else patchHtml(g, msg(I18N[this._cfg.lang].loading));
     loadHistory(this._hass, this._cfg).then(d => {
       if (gk !== this._gk) return;
       this._hist = d;
@@ -93,7 +158,7 @@ class BojlerTuvCard extends HTMLElement {
     }).catch(err => {
       if (gk !== this._gk) return;
       this._histErr = true;
-      g.innerHTML = msg(I18N[this._cfg.lang].hist_err + (err?.message || err));
+      patchHtml(g, msg(I18N[this._cfg.lang].hist_err + (err?.message || err)));
     }).finally(() => {
       this._loading = false;
       if (gk !== this._gk && this._hass) this._render();
@@ -109,7 +174,7 @@ class BojlerTuvCard extends HTMLElement {
 
   _drawGraph() {
     if (!this._hist || !this.shadowRoot || !this._cfg.show_graph) return;
-    this.shadowRoot.getElementById('g').innerHTML = renderGraph(this._hist, this._cfg, this._cfg.locale);
+    patchHtml(this.shadowRoot.getElementById('g'), renderGraph(this._hist, this._cfg, this._cfg.locale));
     this._gDrawn = Date.now();
   }
 
@@ -152,7 +217,7 @@ const EDITOR = {
     coil_out: 'Spiatočka (z výmenníka)', valve: 'Ventil', heater_power: 'Aktuálny príkon špirály (senzor W alebo kW)',
     heater: 'Vypínač elektrickej špirály', heater_help: 'Voliteľné: ikona ⏻ ukáže, či je špirála zapnutá', cold: 'Modrá pri', hot: 'Červená pri', min_delta: 'Min. rozdiel na ohrev',
     reverse_tol: 'Tolerancia alarmu', heater_on_w: 'Špirála kúri nad', animate: 'Animácia toku', show_graph: 'Zobraziť históriu',
-    graph_hours: 'Obdobie', graph_smooth: 'Vyhladenie čiar', graph_power: 'Príkon špirály v grafe',
+    graph_hours: 'Obdobie', graph_smooth: 'Vyhladenie čiar', graph_power: 'Príkon špirály v grafe', graph_buttons: 'Tlačidlá obdobia (24 h · 7 d · 30 d)',
     graph_power_help: 'Potrebuje senzor príkonu špirály', show_header: 'Hlavička', show_stats: 'Riadok s hodnotami',
     show_banner: 'Stavový pruh', label_supply: 'Popis: prívod', label_coil_in: 'Popis: do bojlera', label_coil_out: 'Popis: spiatočka',
     empty_default: 'Prázdne = predvolený text v zvolenom jazyku',
@@ -168,7 +233,7 @@ const EDITOR = {
     coil_out: 'Zpátečka (z výměníku)', valve: 'Ventil', heater_power: 'Aktuální příkon spirály (senzor W nebo kW)',
     heater: 'Vypínač elektrické spirály', heater_help: 'Volitelné: ikona ⏻ ukáže, zda je spirála zapnutá', cold: 'Modrá při', hot: 'Červená při', min_delta: 'Min. rozdíl pro ohřev',
     reverse_tol: 'Tolerance alarmu', heater_on_w: 'Spirála topí nad', animate: 'Animace toku', show_graph: 'Zobrazit historii',
-    graph_hours: 'Období', graph_smooth: 'Vyhlazení čar', graph_power: 'Příkon spirály v grafu',
+    graph_hours: 'Období', graph_smooth: 'Vyhlazení čar', graph_power: 'Příkon spirály v grafu', graph_buttons: 'Tlačítka období (24 h · 7 d · 30 d)',
     graph_power_help: 'Potřebuje senzor příkonu spirály', show_header: 'Hlavička', show_stats: 'Řádek s hodnotami',
     show_banner: 'Stavový pruh', label_supply: 'Popisek: přívod', label_coil_in: 'Popisek: do bojleru', label_coil_out: 'Popisek: zpátečka',
     empty_default: 'Prázdné = výchozí text ve zvoleném jazyce',
@@ -184,7 +249,7 @@ const EDITOR = {
     coil_out: 'Return (out of the coil)', valve: 'Valve', heater_power: 'Current power of the electric element (W or kW sensor)',
     heater: 'Electric element switch', heater_help: 'Optional: a ⏻ icon shows whether the element is switched on', cold: 'Blue at', hot: 'Red at', min_delta: 'Min. difference to heat',
     reverse_tol: 'Alarm tolerance', heater_on_w: 'Element heats above', animate: 'Flow animation', show_graph: 'Show history',
-    graph_hours: 'Period', graph_smooth: 'Line smoothing', graph_power: 'Element power in the graph',
+    graph_hours: 'Period', graph_smooth: 'Line smoothing', graph_power: 'Element power in the graph', graph_buttons: 'Period buttons (24 h · 7 d · 30 d)',
     graph_power_help: 'Needs the element power sensor', show_header: 'Header', show_stats: 'Values row',
     show_banner: 'Status bar', label_supply: 'Label: supply', label_coil_in: 'Label: into the boiler', label_coil_out: 'Label: return',
     empty_default: 'Empty = default text in the selected language',
@@ -214,6 +279,7 @@ const schemaFor = E => [
       { name: 'graph_hours', selector: { number: { min: 1, max: 168, mode: 'box', unit_of_measurement: 'h' } } },
       { name: 'graph_smooth', selector: { number: { min: 0, max: 120, step: 5, mode: 'box', unit_of_measurement: 'min' } } },
       { name: 'graph_power', selector: { boolean: {} } },
+      { name: 'graph_buttons', selector: { boolean: {} } },
     ] },
   ] },
   { name: 'advanced', type: 'expandable', flatten: true, title: E.advanced, schema: [

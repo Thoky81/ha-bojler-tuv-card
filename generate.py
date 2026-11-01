@@ -48,8 +48,9 @@ CONFIG = {
     "graph_hours": 24,
     "graph_smooth": 20,    # minutes of rolling mean for the graph lines (0 = raw)
     "graph_power": False,  # element power as an area in the graph, with kWh per run
+    "graph_buttons": True, # 24 h / 7 d / 30 d buttons in the history header (choice remembered per browser)
 }
-VERSION = "1.7.3"
+VERSION = "1.8.0"
 # the author's own settings for the button-card YAML and the preview (not defaults of the HACS card)
 AUTHOR = {}
 # preview only: extra config for the simulated page
