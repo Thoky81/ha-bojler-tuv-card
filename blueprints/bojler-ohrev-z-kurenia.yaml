@@ -6,9 +6,9 @@ blueprint:
     boiler never heats the radiators. Both conditions must last for "Delay", which keeps
     a cycling heat source from flapping the valve. After a Home Assistant restart the
     valve is set to the right state. If a sensor becomes unavailable, the valve closes.
-    Made for the Bojler TUV Card: https://github.com/Thoky81/bojler-tuv-card
+    Made for the Bojler TUV Card: https://github.com/Thoky81/ha-bojler-tuv-card
   domain: automation
-  source_url: https://github.com/Thoky81/bojler-tuv-card/blob/main/blueprints/bojler-ohrev-z-kurenia.yaml
+  source_url: https://github.com/Thoky81/ha-bojler-tuv-card/blob/main/blueprints/bojler-ohrev-z-kurenia.yaml
   input:
     supply:
       name: Heating supply temperature

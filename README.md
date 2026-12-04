@@ -1,11 +1,11 @@
 # Bojler TUV Card – hot-water boiler card for Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![Release](https://img.shields.io/github/v/release/Thoky81/bojler-tuv-card)](https://github.com/Thoky81/bojler-tuv-card/releases)
+[![Release](https://img.shields.io/github/v/release/Thoky81/ha-bojler-tuv-card)](https://github.com/Thoky81/ha-bojler-tuv-card/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Languages](https://img.shields.io/badge/languages-EN%20%7C%20SK%20%7C%20CS-lightgrey)
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Thoky81&repository=bojler-tuv-card&category=plugin)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Thoky81&repository=ha-bojler-tuv-card&category=plugin)
 
 A Home Assistant dashboard card for a combined hot-water boiler that can be heated two ways: by its electric element, or by water from the central-heating circuit through a coil, switched by a valve. *Bojler* is Slovak and Czech for boiler, *TUV* (*teplá úžitková voda*) for domestic hot water.
 
@@ -114,13 +114,13 @@ The card speaks **English, Slovak and Czech**, including the card editor. By def
 ## Install from the Marketplace (Home Assistant 2026.11 and later)
 
 1. **Settings → Marketplace → Add from link** (needs a GitHub account connected in the Marketplace)
-2. Paste `https://github.com/Thoky81/bojler-tuv-card` and install **Bojler TUV Card**
+2. Paste `https://github.com/Thoky81/ha-bojler-tuv-card` and install **Bojler TUV Card**
 3. Reload the browser (on the Companion app, pull down to refresh)
 
 ## Install with HACS (Home Assistant 2026.10 and older)
 
 1. Click **Open in HACS** above, or HACS → ⋮ (top right) → **Custom repositories**
-2. Repository: `https://github.com/Thoky81/bojler-tuv-card`, type **Dashboard** → **Add**
+2. Repository: `https://github.com/Thoky81/ha-bojler-tuv-card`, type **Dashboard** → **Add**
 3. Search for **Bojler TUV Card** in HACS → **Download**
 4. Reload the browser (on the Companion app, pull down to refresh)
 
@@ -180,9 +180,9 @@ Home Assistant keeps the raw on/off history of the valve only as long as its rec
 
 The card shows when the boiler heats the radiators; this blueprint keeps it from happening. It opens the valve when the heating water is at least 3 °C warmer than the boiler, closes it when it is less than 1 °C warmer, waits 2 minutes before each move so a cycling heat source doesn't flap the valve, sets the valve correctly after a restart, and closes it if a sensor becomes unavailable. All values can be changed when you create the automation.
 
-[![Open your Home Assistant instance and show the blueprint import dialog.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FThoky81%2Fbojler-tuv-card%2Fblob%2Fmain%2Fblueprints%2Fbojler-ohrev-z-kurenia.yaml)
+[![Open your Home Assistant instance and show the blueprint import dialog.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FThoky81%2Fha-bojler-tuv-card%2Fblob%2Fmain%2Fblueprints%2Fbojler-ohrev-z-kurenia.yaml)
 
-Or: Settings → Automations & scenes → Blueprints → **Import blueprint**, and paste `https://github.com/Thoky81/bojler-tuv-card/blob/main/blueprints/bojler-ohrev-z-kurenia.yaml`. Then create an automation from it and pick your supply sensor (in front of the valve), boiler sensor and valve switch. Disable any older automation that switches the same valve.
+Or: Settings → Automations & scenes → Blueprints → **Import blueprint**, and paste `https://github.com/Thoky81/ha-bojler-tuv-card/blob/main/blueprints/bojler-ohrev-z-kurenia.yaml`. Then create an automation from it and pick your supply sensor (in front of the valve), boiler sensor and valve switch. Disable any older automation that switches the same valve.
 
 The default "Open above" of 3 °C matches the card's `min_delta`, so the card's blue "heating is warm" status and the automation agree.
 
