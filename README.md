@@ -4,6 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/Thoky81/ha-bojler-tuv-card)](https://github.com/Thoky81/ha-bojler-tuv-card/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Languages](https://img.shields.io/badge/languages-EN%20%7C%20SK%20%7C%20CS-lightgrey)
+[![Buy me a beer](https://img.shields.io/badge/Buy%20me%20a%20beer-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/T6Y62BTXSZ)
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Thoky81&repository=ha-bojler-tuv-card&category=plugin)
 
@@ -199,3 +200,8 @@ python3 generate.py   # builds bojler-tuv-card.js, preview.html and the button-c
 ```
 
 Open `preview.html` in a browser to try all states with simulated values. It also shows three other layouts (B, C, D) that were considered; `python3 generate.py --yaml B` builds one of them as button-card YAML.
+
+## Support
+If this saves you time or you just like it, you can buy me a beer 🍺 Thank you!
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/T6Y62BTXSZ)
