@@ -1,6 +1,6 @@
 # Bojler TUV Card – hot-water boiler card for Home Assistant
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+[![HACS Custom](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
 [![Release](https://img.shields.io/github/v/release/Thoky81/ha-bojler-tuv-card)](https://github.com/Thoky81/ha-bojler-tuv-card/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Languages](https://img.shields.io/badge/languages-EN%20%7C%20SK%20%7C%20CS-lightgrey)
@@ -114,16 +114,13 @@ The card speaks **English, Slovak and Czech**, including the card editor. By def
 
 ## Install from the Marketplace (Home Assistant 2026.11 and later)
 
-1. **Settings → Marketplace → Add from link** (needs a GitHub account connected in the Marketplace)
-2. Paste `https://github.com/Thoky81/ha-bojler-tuv-card` and install **Bojler TUV Card**
-3. Reload the browser (on the Companion app, pull down to refresh)
+1. **Settings → Marketplace**, search for **Bojler TUV Card** → **Install**
+2. Reload the browser (on the Companion app, pull down to refresh)
 
 ## Install with HACS (Home Assistant 2026.10 and older)
 
-1. Click **Open in HACS** above, or HACS → ⋮ (top right) → **Custom repositories**
-2. Repository: `https://github.com/Thoky81/ha-bojler-tuv-card`, type **Dashboard** → **Add**
-3. Search for **Bojler TUV Card** in HACS → **Download**
-4. Reload the browser (on the Companion app, pull down to refresh)
+1. Open HACS, search for **Bojler TUV Card** (or click **Open in HACS** above) → **Download**
+2. Reload the browser (on the Companion app, pull down to refresh)
 
 ## Add the card
 
