@@ -15,6 +15,7 @@ never loop over `states`; explicit triggers_update; no update_timer; flow animat
 stepped to ~7 repaints/s and can be switched off with "animate": False.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -50,7 +51,7 @@ CONFIG = {
     "graph_power": False,  # element power as an area in the graph, with kWh per run
     "graph_buttons": True, # 24 h / 7 d / 30 d buttons in the history header (choice remembered per browser)
 }
-VERSION = "1.8.1"
+VERSION = "1.8.2"
 # the author's own settings for the button-card YAML and the preview (not defaults of the HACS card)
 AUTHOR = {}
 # preview only: extra config for the simulated page
@@ -113,7 +114,10 @@ def preview():
 
 def card_js():
     defaults = {k: ("" if k in ENTITY_KEYS else v) for k, v in CONFIG.items()}
-    fn = "function renderCard(states, C) {\n" + template("A", i18n=False).replace("const C = /*CFG*/;", "") + "\n}"
+    # the card handles more-info clicks with one listener (data-entity), so no inline handler in its markup
+    body = re.sub(r"/\*MI_INLINE\*/.*?/\*MI_END\*/", "''", template("A", i18n=False), flags=re.S)
+    assert "onclick" not in body
+    fn = "function renderCard(states, C) {\n" + body.replace("const C = /*CFG*/;", "") + "\n}"
     return ((SRC / "card-shell.js").read_text()
             .replace("/*VERSION*/", VERSION)
             .replace("/*DEFAULTS*/", json.dumps(defaults, ensure_ascii=False))

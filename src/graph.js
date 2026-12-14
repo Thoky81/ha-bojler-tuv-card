@@ -157,7 +157,7 @@ function legendHtml(d, cfg, T, lang) {
   // the time shows only while hovering; at rest the values are the current ones
   let out = T == null ? '' : `<span style="color:${GSEC};font-variant-numeric:tabular-nums;white-space:nowrap">${fmtTime(T, lang, cfg.graph_hours > 24, cfg.hour12)}</span>`;
   out += item(L.boiler, valueAt(d.series.boiler, at), 'none', 2.6);
-  if (cfg.supply) out += item(i18nText(cfg, 'supply', 'label_supply').toLowerCase(), valueAt(d.series.supply, at), 'none', 1.6);
+  if (cfg.supply) out += item(esc(i18nText(cfg, 'supply', 'label_supply')).toLowerCase(), valueAt(d.series.supply, at), 'none', 1.6);
   if (cfg.graph_power && d.power) out += `<span style="white-space:nowrap;color:${GSEC}">⚡ <b style="font-weight:600;color:${GWRN};font-variant-numeric:tabular-nums">${fmtPow(valueAt(d.power, at), cfg.power_unit)}</b></span>`;
   if (T != null) {
     const bm = barMs(cfg), a = Math.floor(T / bm) * bm, b = a + bm;

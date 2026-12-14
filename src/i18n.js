@@ -93,6 +93,8 @@ const isLowTariff = (state, lowList) => {
   return String(lowList || '').split(',').map(plainText).filter(Boolean)
     .some(tok => st === tok || (!exactOnly.includes(tok) && words.includes(tok)));
 };
+// HTML-escape text from the configuration, entity attributes or error messages before it goes into markup
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const i18nLang = (language, haLang) => {
   const l = String((language && language !== 'auto' ? language : haLang) || 'sk').slice(0, 2);
   return I18N[l] ? l : 'en';

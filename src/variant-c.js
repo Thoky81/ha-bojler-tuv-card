@@ -21,8 +21,8 @@ const gauge = `
   ${mark(t1, c1, 'prívod')}
   <text x="${GX}" y="66" text-anchor="middle" style="font-size:8px;letter-spacing:1.5px;font-weight:600;fill:${SEC}">BOJLER</text>
   <text x="${GX}" y="104" text-anchor="middle" style="font-size:36px;font-weight:400;fill:${cB};font-variant-numeric:tabular-nums">${tb === null ? '—' : tb.toFixed(1)}<tspan dy="-14" style="font-size:16px">°C</tspan></text>
-  <text x="${GX - GR}" y="128" text-anchor="middle" style="font-size:8px;fill:${SEC}">${C.cold}°</text>
-  <text x="${GX + GR}" y="128" text-anchor="middle" style="font-size:8px;fill:${SEC}">${C.hot}°</text>
+  <text x="${GX - GR}" y="128" text-anchor="middle" style="font-size:8px;fill:${SEC}">${esc(C.cold)}°</text>
+  <text x="${GX + GR}" y="128" text-anchor="middle" style="font-size:8px;fill:${SEC}">${esc(C.hot)}°</text>
 </svg>`;
 
 // pipe: supply -> valve -> coil in -> [boiler coil] -> coil out

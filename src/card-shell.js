@@ -35,6 +35,12 @@ function patchNode(cur, next) {
 class BojlerTuvCard extends HTMLElement {
   setConfig(config) {
     this._cfg = { ...DEFAULTS, ...config, uid: 'bt' };
+    // numeric options end up in markup and arithmetic: accept numbers only, anything else falls back to the default
+    for (const k of Object.keys(DEFAULTS)) {
+      if (typeof DEFAULTS[k] !== 'number') continue;
+      const v = Number(this._cfg[k]);
+      this._cfg[k] = this._cfg[k] !== '' && this._cfg[k] !== null && Number.isFinite(v) ? v : DEFAULTS[k];
+    }
     // history period: the editor value is the default; a period picked with the buttons wins and is
     // remembered in this browser (per boiler entity)
     this._cfg.graph_default = this._cfg.graph_hours;
@@ -78,6 +84,13 @@ class BojlerTuvCard extends HTMLElement {
           .wrap.auto.wide #g > * { padding: 0 0 0 24px; margin: 0; border-top: none; border-left: 1px solid var(--divider-color); }
         </style>
         <ha-card><div class="wrap"><div id="c"></div><div id="g"></div></div></ha-card>`;
+      // tap on a sensor in the drawing or the values row: more-info for its entity (data-entity, set by mi())
+      this.shadowRoot.getElementById('c').addEventListener('click', e => {
+        const t = e.target.closest('[data-entity]');
+        if (!t || !t.dataset.entity) return;
+        e.stopPropagation();
+        this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: t.dataset.entity } }));
+      });
       const g = this.shadowRoot.getElementById('g');
       const at = e => {
         const svg = g.querySelector('#hsvg'), d = this._hist;
@@ -158,7 +171,7 @@ class BojlerTuvCard extends HTMLElement {
     }).catch(err => {
       if (gk !== this._gk) return;
       this._histErr = true;
-      patchHtml(g, msg(I18N[this._cfg.lang].hist_err + (err?.message || err)));
+      patchHtml(g, msg(I18N[this._cfg.lang].hist_err + esc(err?.message || err)));
     }).finally(() => {
       this._loading = false;
       if (gk !== this._gk && this._hass) this._render();

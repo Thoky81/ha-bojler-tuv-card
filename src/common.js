@@ -1,8 +1,9 @@
 const C = /*CFG*/;
 const LANG = C.lang || i18nLang(C.language, typeof hass !== 'undefined' && hass ? hass.language : '');
 const T = I18N[LANG], CL = { ...C, lang: LANG };
-const lbl = k => i18nText(CL, k, 'label_' + k);
-const TITLE = i18nText(CL, 'title', 'title');
+// user texts (labels, title) are escaped once here; everything built from them can go into markup as is
+const lbl = k => esc(i18nText(CL, k, 'label_' + k));
+const TITLE = esc(i18nText(CL, 'title', 'title'));
 const U = C.uid || 'bt';  // constant: each button-card has its own shadow root
 const ok = s => s && !['unknown','unavailable'].includes(s.state);
 const num = id => { if (!id) return null; const s = states[id]; if (!ok(s)) return null; const v = parseFloat(s.state); return isNaN(v) ? null : v; };
@@ -34,7 +35,11 @@ const ago = ts => {
   const m = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
   return m < 1 ? T.just_now : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`;
 };
-const mi = id => id ? `class="bt-click" onclick="event.stopPropagation();this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:'${id}'}}))"` : '';
+// tap opens more-info: the entity id goes into an escaped data attribute. The HACS card handles the click with one
+// listener on its shadow root (generate.py drops the inline handler from that build); button-card and the preview have
+// no such hook, so there a small inline handler reads the id back from the attribute (no entity id in the script text).
+const MI_INLINE = /*MI_INLINE*/` onclick="event.stopPropagation();this.dispatchEvent(new CustomEvent('hass-more-info',{bubbles:true,composed:true,detail:{entityId:this.dataset.entity}}))"`/*MI_END*/;
+const mi = id => id ? `class="bt-click" data-entity="${esc(id)}"${MI_INLINE}` : '';
 const tint = (c, p) => `color-mix(in srgb, ${c} ${p}%, transparent)`;
 
 const tb = num(C.boiler), t1 = num(C.supply), t2 = num(C.coil_in), t3 = num(C.coil_out);
@@ -45,7 +50,7 @@ const open = isOn(C.valve);
 const pwUnit = (C.heater_power && states[C.heater_power]?.attributes?.unit_of_measurement) || 'W';
 const pwRaw = num(C.heater_power);
 const pw = pwRaw === null ? null : pwRaw * ({ kW: 1e3, MW: 1e6 }[pwUnit] || 1);
-const pwTxt = pwRaw === null ? '' : `${pwUnit === 'W' ? Math.round(pwRaw) : +pwRaw.toFixed(2)} ${pwUnit}`;
+const pwTxt = pwRaw === null ? '' : `${pwUnit === 'W' ? Math.round(pwRaw) : +pwRaw.toFixed(2)} ${esc(pwUnit)}`;  // the unit comes from the sensor
 const hasHeater = !!(C.heater || C.heater_power);
 // heating comes from the power reading when there is one; the switch alone only says the element is enabled
 const heating = pw !== null ? pw > C.heater_on_w : !!(C.heater && isOn(C.heater));

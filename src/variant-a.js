@@ -93,7 +93,7 @@ let cells = cell(T.boiler, f(tb), cB, C.boiler)
     open ? `${lbl('coil_in').toLowerCase()} ${f(t2)} − ${lbl('coil_out').toLowerCase()} ${f(t3)}` : T.coil_only_open)
   + cell(vOk ? `${T.valve} · ${ago(vS.last_changed)}` : T.valve, vTxt, vCol, C.valve);
 const elLbl = T.s_el + (lowT === null ? '' : ` · ${lowT ? T.nt : T.vt}`);
-if (pw !== null) cells += cell(elLbl, pwTxt, heating ? WRN : SEC, C.heater_power, C.heater_power);
+if (pw !== null) cells += cell(elLbl, pwTxt, heating ? WRN : SEC, C.heater_power, esc(C.heater_power));
 else if (C.heater) cells += cell(elLbl, heating ? T.el_on : T.el_off, heating ? WRN : SEC, C.heater);
 
 return wrap(`
